@@ -1,55 +1,53 @@
-from backend.gemini_service import client
+"""Risk detection service for DOCUVISTA AI.
+
+Preserves `detect_risks(document_text) -> str` and provides structured
+`detect_risks_structured(pages) -> list[dict]` with cross-clause contradiction checks.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from backend.gemini_service import generate_text
+from backend.local_analyzer import detect_risks as _local_detect_risks, normalize_pages
+
+
+def detect_risks_structured(pages: list[dict[str, Any]] | str) -> list[dict[str, Any]]:
+    return _local_detect_risks(normalize_pages(pages))
 
 
 def detect_risks(document_text: str) -> str:
     """Identify potentially risky clauses without inventing details."""
-
-    if not document_text.strip():
+    if not document_text or not document_text.strip():
         raise ValueError("Document text cannot be empty.")
 
     prompt = f"""
     Carefully analyze the following document for potentially risky clauses.
-
-    Check for:
-    1. Late payment penalties
-    2. Non-refundable payments
-    3. Strict cancellation conditions
-    4. Automatic renewals
-    5. Termination conditions
-    6. Hidden fees or additional charges
-    7. Unusual obligations or restrictions
-    8. Contradictory clauses
-
-    For each identified risk, provide:
-
-    - Risk category
-    - Risk level: HIGH, MEDIUM, or LOW
-    - Exact wording from the document
-    - Explicit facts stated in the document
-    - Potential concerns or interpretations
-    - Information missing from the document
-    - Suggested question the reader should ask
-
-    IMPORTANT RULES:
-
-    1. Never invent clauses, dates, amounts or conditions.
-    2. Quote only wording that actually appears in the document.
-    3. Clearly distinguish facts from interpretations.
-    4. Do not assume a penalty applies to situations
-       that are not explicitly described.
-    5. Identify contradictions between different clauses.
-    6. Do not describe something as illegal without sufficient
-       legal information.
-    7. If no risks are identified, clearly state that.
-    8. This is informational analysis, not legal advice.
+    Check for late payment penalties, non-refundable payments, strict cancellation,
+    automatic renewals, unilateral termination, hidden fees, unusual obligations,
+    missing information, and contradictory clauses.
+    For each item provide: category, level (HIGH/MEDIUM/LOW), exact quote, facts,
+    potential concerns, missing info, and suggested question.
+    Never invent clauses or present flags as definitive legal conclusions.
 
     DOCUMENT:
-    {document_text}
+    {document_text[:30000]}
     """
+    ai_text = generate_text(prompt)
+    if ai_text:
+        return ai_text
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt
-    )
+    risks = detect_risks_structured(document_text)
+    if not risks:
+        return "No notable risk flags were detected. Informational analysis only, not legal advice."
 
-    return response.text or "No risk analysis generated."
+    blocks = ["NOTE: Automated informational analysis — not a legal conclusion."]
+    for r in risks:
+        blocks.append(
+            f"[{r['severity']}] {r['category']} (Page {r['page_number']})\n"
+            f"Source: {r['source_quote']}\n"
+            f"Why flagged: {r['why_flagged']}\n"
+            f"Missing info: {r['missing_info']}\n"
+            f"Suggested question: {r['suggested_question']}"
+        )
+    return "\n\n".join(blocks)
