@@ -74,6 +74,7 @@ from config.settings import BASE_DIR, settings
 from config.supabase_client import get_supabase_status
 
 PUBLIC_DIR = BASE_DIR / "public"
+# Note: `sample_documents/` is bundled for instant demo seeding when present.
 SAMPLES_DIR = BASE_DIR / "sample_documents"
 SESSION_COOKIE = "docuvista_session"
 
