@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DOCUVISTA AI — Understand Every Document. Make Better Decisions.</title>
+  <meta name="description" content="AI-powered multilingual document intelligence and decision support system with RuleTrace evidence verification, Risk Inspector, Document Comparison, and grounded AI Chat.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230ea5e9'/%3E%3Cstop offset='100%25' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M20 15h17l9 9v25H20z' fill='%23fff'/%3E%3Cpath d='M37 15v9h9' fill='none' stroke='%2393c5fd' stroke-width='2.5'/%3E%3Cpath d='M26 33l4 4 9-9' fill='none' stroke='%230ea5e9' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Global Modals -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" id="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Modal</h3>
+        <button class="icon-btn" id="modal-close" aria-label="Close modal">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Initial Boot Loader -->
+  <div id="boot-loader" class="boot-loader">
+    <div class="spinner"></div>
+    <p>Loading DOCUVISTA AI…</p>
+  </div>
+
+  <!-- =========================================================
+       PUBLIC LANDING PAGE
+       ========================================================= -->
+  <div id="landing-view" class="hidden">
+    <header class="landing-nav">
+      <div class="container nav-inner">
+        <a href="#top" class="brand-lockup" data-action="scroll-top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="34" height="34">
+              <defs>
+                <linearGradient id="dvGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#0ea5e9"/>
+                  <stop offset="100%" stop-color="#8b5cf6"/>
+                </linearGradient>
+              </defs>
+              <rect width="40" height="40" rx="12" fill="url(#dvGrad)"/>
+              <path d="M12 9h11l6 6v16H12z" fill="#fff"/>
+              <path d="M23 9v6h6" fill="none" stroke="#bae6fd" stroke-width="2"/>
+              <path d="M16 21l3 3 6-6" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="31" cy="11" r="3" fill="#e9d5ff"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>DOCUVISTA AI</strong>
+            <small>Document Intelligence</small>
+          </span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="#features">Features</a>
+          <a href="#how-it-works">How It Works</a>
+          <a href="#use-cases">Use Cases</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="nav-actions">
+          <button class="btn btn-ghost" data-auth-open="login">Sign In</button>
+          <button class="btn btn-primary" data-auth-open="signup">Get Started</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero -->
+      <section class="hero-section">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <span class="pill-badge">
+              <span class="dot"></span>
+              Evidence-First Multilingual Document Intelligence
+            </span>
+            <h1>Understand Every Document.<br><span class="grad-text">Make Better Decisions.</span></h1>
+            <p class="hero-desc">
+              Turn complex rental agreements, college notices, offer letters, government circulars, and contracts into plain-language explanations, verifiable RuleTrace citations, deadline alerts, and side-by-side comparisons — in English, Tamil, Hindi, and more.
+            </p>
+            <div class="hero-cta">
+              <button class="btn btn-primary btn-lg" data-auth-open="signup">Get Started Free →</button>
+              <a class="btn btn-secondary btn-lg" href="#features">Explore Features</a>
+            </div>
+            <div class="hero-trust">
+              <div class="trust-item"><strong>Zero Hallucination</strong><span>RuleTrace page citations</span></div>
+              <div class="trust-sep"></div>
+              <div class="trust-item"><strong>6 Languages</strong><span>English, Tamil, Hindi &amp; more</span></div>
+              <div class="trust-sep"></div>
+              <div class="trust-item"><strong>Private Workspace</strong><span>User-scoped storage &amp; auth</span></div>
+            </div>
+          </div>
+
+          <div class="hero-preview" aria-label="Interactive DOCUVISTA AI product preview">
+            <div class="preview-shell float-gentle">
+              <div class="preview-topbar">
+                <div class="preview-dots"><span></span><span></span><span></span></div>
+                <div class="preview-title">DOCUVISTA AI · Workspace Preview</div>
+                <span class="badge badge-sky">RuleTrace Verified</span>
+              </div>
+              <div class="preview-body">
+                <div class="preview-doc-row">
+                  <div class="preview-file-icon">PDF</div>
+                  <div>
+                    <strong>rental_agreement.txt</strong>
+                    <small>Rental &amp; Lease · 1 Page · 281 words</small>
+                  </div>
+                  <span class="badge badge-rose">2 High Flags</span>
+                </div>
+
+                <div class="preview-alert-card">
+                  <div class="preview-alert-head">
+                    <span class="badge badge-rose">HIGH · CONTRADICTION</span>
+                    <span class="preview-page">Page 1</span>
+                  </div>
+                  <strong>Contradictory Deposit Clauses Detected</strong>
+                  <p>Clause 4 marks the ₹50,000 deposit <em>“non-refundable under any circumstances”</em>, while Clause 10 states it must be returned within 30 days.</p>
+                </div>
+
+                <div class="preview-mini-grid">
+                  <div class="preview-mini-card">
+                    <small>RULETRACE EVIDENCE</small>
+                    <strong>₹12,000 / month</strong>
+                    <span>96% confidence · Page 1</span>
+                  </div>
+                  <div class="preview-mini-card lavender">
+                    <small>தமிழ் EXPLANATION</small>
+                    <strong>பாதுகாப்பு வைப்புத்தொகை</strong>
+                    <span>₹50,000 · சரிபார்க்கவும்</span>
+                  </div>
+                </div>
+
+                <div class="preview-chat-bubble">
+                  <span class="chat-tag">AI Chat</span>
+                  <p>“Due on the <strong>5th of every month</strong>; delayed payments incur <strong>₹1,000</strong> penalty.” <span class="cite-chip">Page 1</span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section id="features" class="section">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow">CORE PLATFORM CAPABILITIES</span>
+            <h2>Everything you need to read documents with confidence</h2>
+            <p>Every insight links directly back to the exact words and page number in your uploaded file.</p>
+          </div>
+          <div class="features-grid">
+            <article class="card feature-item">
+              <div class="feat-icon sky">📄</div>
+              <h3>Multiformat Intelligence</h3>
+              <p>Upload PDF, DOCX, TXT, Markdown, CSV, or document images. Extract entities, dates, amounts, obligations, and plain-language summaries automatically.</p>
+            </article>
+            <article class="card feature-item">
+              <div class="feat-icon lavender">🔗</div>
+              <h3>RuleTrace Verification</h3>
+              <p>Verify every extracted date, clause, party, and amount with verbatim source quotes, exact page numbers, and confidence indicators.</p>
+            </article>
+            <article class="card feature-item">
+              <div class="feat-icon rose">🛡️</div>
+              <h3>Risk Inspector</h3>
+              <p>Automatically spot non-refundable clauses, auto-renewals, unilateral termination, missing details, and cross-clause contradictions.</p>
+            </article>
+            <article class="card feature-item">
+              <div class="feat-icon teal">💬</div>
+              <h3>Grounded AI Document Chat</h3>
+              <p>Ask natural-language questions and receive source-cited answers. If a fact isn’t in the file, DOCUVISTA AI explicitly tells you instead of guessing.</p>
+            </article>
+            <article class="card feature-item">
+              <div class="feat-icon indigo">⚖️</div>
+              <h3>Compare Documents</h3>
+              <p>Compare two drafts side-by-side to highlight added clauses, removed terms, changed amounts, shifted dates, and potential conflicts.</p>
+            </article>
+            <article class="card feature-item">
+              <div class="feat-icon amber">🧭</div>
+              <h3>Decision Assistant</h3>
+              <p>Get a structured 6-part decision brief covering actions, deadlines, missing information, and questions to ask — tailored to your priorities.</p>
+            </article>
+            <article class="card feature-item">
+              <div class="feat-icon sky">🌐</div>
+              <h3>Multilingual Clarity</h3>
+              <p>Choose English, Tamil (தமிழ்), Hindi (हिन्दी), Telugu, Malayalam, or Kannada explanations while preserving exact numbers and dates.</p>
+            </article>
+            <article class="card feature-item">
+              <div class="feat-icon lavender">✅</div>
+              <h3>Checklists &amp; Export Reports</h3>
+              <p>Auto-generate prioritized action checklists, detect duplicate uploads, and export downloadable HTML, TXT, JSON reports, or <code>.ics</code> deadline calendars.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- How It Works -->
+      <section id="how-it-works" class="section section-tinted">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow">HOW IT WORKS</span>
+            <h2>From dense paperwork to clear next steps in 4 steps</h2>
+          </div>
+          <div class="steps-grid">
+            <div class="step-card">
+              <span class="step-num">01</span>
+              <h3>Upload Securely</h3>
+              <p>Drop a PDF, DOCX, TXT, or image file. Duplicate hashes are detected automatically to keep your library clean.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">02</span>
+              <h3>Extract &amp; Classify</h3>
+              <p>Page-aware parsing captures structure, dates, currency amounts, parties, clauses, and document category.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">03</span>
+              <h3>Verify with RuleTrace</h3>
+              <p>Inspect simple explanations, risk flags, and contradictions — every item pinned to exact source text.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">04</span>
+              <h3>Ask, Compare &amp; Act</h3>
+              <p>Chat with the document, compare revised versions, track checklists, and export reports or calendar deadlines.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Benefits & Use Cases -->
+      <section id="use-cases" class="section">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow">BUILT FOR EVERYONE</span>
+            <h2>Real-world clarity across every kind of document</h2>
+          </div>
+          <div class="usecase-grid">
+            <div class="card uc-card">
+              <span class="uc-tag">Students</span>
+              <h3>Scholarships &amp; Hostel Agreements</h3>
+              <p>Spot eligibility rules, mandatory certificates, attendance cutoffs, and portal deadlines before missing out.</p>
+            </div>
+            <div class="card uc-card">
+              <span class="uc-tag">College Admins</span>
+              <h3>Circulars, Notices &amp; MoUs</h3>
+              <p>Compare revised academic policies side-by-side and generate quick verification checklists for departments.</p>
+            </div>
+            <div class="card uc-card">
+              <span class="uc-tag">Gov Document Users</span>
+              <h3>Public Notices &amp; Compliance Rules</h3>
+              <p>Translate dense official language into accessible Tamil, Hindi, or English summaries with verified dates.</p>
+            </div>
+            <div class="card uc-card">
+              <span class="uc-tag">Employees</span>
+              <h3>Offer Letters &amp; HR Policies</h3>
+              <p>Review notice periods, probation clauses, compensation breakdowns, and missing dispute or exit terms.</p>
+            </div>
+            <div class="card uc-card">
+              <span class="uc-tag">Small Businesses</span>
+              <h3>Vendor Quotes &amp; Service Contracts</h3>
+              <p>Catch automatic renewals, late-fee escalations, payment terms, and version changes before signing.</p>
+            </div>
+            <div class="card uc-card">
+              <span class="uc-tag">General Public</span>
+              <h3>Rental Leases &amp; Everyday Paperwork</h3>
+              <p>Understand deposits, penalties, maintenance duties, and conflicting clauses in plain everyday language.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="section section-tinted">
+        <div class="container faq-wrap">
+          <div class="section-head">
+            <span class="eyebrow">FREQUENTLY ASKED QUESTIONS</span>
+            <h2>Honest answers about how DOCUVISTA AI works</h2>
+          </div>
+          <div class="faq-list">
+            <details class="faq-item" open>
+              <summary>Does DOCUVISTA AI make up missing clauses or page numbers?</summary>
+              <p>No. Every RuleTrace evidence item, risk quote, and chat citation is matched against verbatim extracted text from your uploaded file. If a detail is not present in the document, DOCUVISTA AI explicitly flags it as missing or unavailable.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Are Risk Inspector alerts legal advice?</summary>
+              <p>No. Automated flags highlight terms worth reading carefully — such as non-refundable payments, auto-renewals, penalties, or contradictory wording — strictly for informational decision support. They are never presented as definitive legal conclusions.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Do I need a Gemini API key or Supabase account to use it?</summary>
+              <p>No! Out of the box, DOCUVISTA AI runs with a zero-setup SQLite database, secure scrypt authentication, and our deterministic Local Evidence Engine. Adding <code>GEMINI_API_KEY</code> upgrades translations, Vision OCR, and generative chat; adding Supabase credentials enables cloud Postgres/RLS storage.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Which languages are supported?</summary>
+              <p>English, Tamil (தமிழ்), Hindi (हिन्दी), Telugu (తెలుగు), Malayalam (മലയാളം), and Kannada (ಕನ್ನಡ). With Gemini Live configured, full document translations are generated while preserving exact dates and amounts; offline mode provides structured localized summaries and verified key-term glossaries.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="cta-banner-section">
+        <div class="container">
+          <div class="cta-banner">
+            <div>
+              <h2>Ready to understand your next document in seconds?</h2>
+              <p>Create your workspace and test immediately with built-in sample rental agreements and scholarship notices.</p>
+            </div>
+            <button class="btn btn-white btn-lg" data-auth-open="signup">Launch Workspace →</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="landing-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>DOCUVISTA AI</strong>
+          <p>Understand. Verify. Compare. Decide.</p>
+        </div>
+        <div class="footer-note">Informational document intelligence · Built for accuracy, transparency &amp; privacy.</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =========================================================
+       AUTHENTICATION VIEW
+       ========================================================= -->
+  <div id="auth-view" class="auth-screen hidden">
+    <div class="auth-shell">
+      <aside class="auth-side">
+        <button class="auth-back" id="auth-back-home">← Back to home</button>
+        <div class="auth-brand">
+          <svg viewBox="0 0 40 40" width="42" height="42">
+            <defs><linearGradient id="dvGrad2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#a78bfa"/></linearGradient></defs>
+            <rect width="40" height="40" rx="12" fill="url(#dvGrad2)"/>
+            <path d="M12 9h11l6 6v16H12z" fill="#fff"/>
+            <path d="M16 21l3 3 6-6" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div>
+            <strong>DOCUVISTA AI</strong>
+            <small>Document Intelligence Platform</small>
+          </div>
+        </div>
+        <h2>Your documents, decoded with verifiable evidence.</h2>
+        <p>Sign in to manage your private document library, verify clauses with RuleTrace, compare drafts, and ask grounded AI questions.</p>
+        <ul class="auth-perks">
+          <li><span>✓</span> Scrypt-salted passwords &amp; revocable HttpOnly sessions</li>
+          <li><span>✓</span> Strictly isolated per-user document records</li>
+          <li><span>✓</span> Built-in sample documents for instant exploration</li>
+        </ul>
+      </aside>
+
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button class="auth-tab active" data-auth-tab="login">Sign In</button>
+          <button class="auth-tab" data-auth-tab="signup">Create Account</button>
+          <button class="auth-tab" data-auth-tab="forgot">Reset</button>
+        </div>
+
+        <div id="auth-alert" class="alert hidden"></div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="auth-form">
+          <h3>Welcome back</h3>
+          <p class="muted">Enter your credentials to open your workspace.</p>
+          <label class="field">
+            <span>Email address</span>
+            <input type="email" id="login-email" required placeholder="you@example.com" autocomplete="email">
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input type="password" id="login-password" required placeholder="Enter your password" autocomplete="current-password">
+          </label>
+          <button type="submit" class="btn btn-primary btn-block" id="login-submit">Sign In</button>
+          <div class="auth-links">
+            <button type="button" class="link-btn" data-auth-tab-switch="forgot">Forgot password?</button>
+            <button type="button" class="link-btn" data-auth-tab-switch="signup">New here? Create account</button>
+          </div>
+        </form>
+
+        <!-- Signup Form -->
+        <form id="signup-form" class="auth-form hidden">
+          <h3>Create your workspace</h3>
+          <p class="muted">Start analyzing documents securely in under a minute.</p>
+          <label class="field">
+            <span>Full name</span>
+            <input type="text" id="signup-name" required placeholder="e.g. Pranitha Dhanapal" minlength="2">
+          </label>
+          <label class="field">
+            <span>Email address</span>
+            <input type="email" id="signup-email" required placeholder="you@example.com" autocomplete="email">
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Role</span>
+              <select id="signup-role">
+                <option>Student</option>
+                <option>College Administrator</option>
+                <option>Government User</option>
+                <option>Employee</option>
+                <option>Small Business</option>
+                <option selected>General Public</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Preferred language</span>
+              <select id="signup-lang">
+                <option>English</option>
+                <option>Tamil</option>
+                <option>Hindi</option>
+                <option>Telugu</option>
+                <option>Malayalam</option>
+                <option>Kannada</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Password (min 8 chars, include letter &amp; number)</span>
+            <input type="password" id="signup-password" required minlength="8" placeholder="Create a strong password" autocomplete="new-password">
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="signup-seed" checked>
+            <span>Preload 3 sample documents (Rental Agreement v1/v2 &amp; Scholarship Notice)</span>
+          </label>
+          <button type="submit" class="btn btn-primary btn-block" id="signup-submit">Create Account &amp; Enter →</button>
+        </form>
+
+        <!-- Forgot / Reset Form -->
+        <div id="forgot-panel" class="auth-form hidden">
+          <h3>Reset your password</h3>
+          <p class="muted">Request a one-time reset token, then choose a new password.</p>
+          <form id="forgot-form">
+            <label class="field">
+              <span>Registered email</span>
+              <input type="email" id="forgot-email" required placeholder="you@example.com">
+            </label>
+            <button type="submit" class="btn btn-secondary btn-block">Generate Reset Token</button>
+          </form>
+          <div id="dev-token-box" class="alert alert-info hidden"></div>
+          <form id="reset-form" style="margin-top:16px;">
+            <label class="field">
+              <span>Reset token</span>
+              <input type="text" id="reset-token" required placeholder="Paste reset token here">
+            </label>
+            <label class="field">
+              <span>New password</span>
+              <input type="password" id="reset-new-password" required minlength="8" placeholder="Min 8 chars, letter + number">
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Reset Password</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       AUTHENTICATED WORKSPACE SHELL
+       ========================================================= -->
+  <div id="app-view" class="app-shell hidden">
+    <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+    <aside id="sidebar" class="sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-brand">
+        <svg viewBox="0 0 40 40" width="34" height="34">
+          <defs><linearGradient id="dvGrad3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient></defs>
+          <rect width="40" height="40" rx="12" fill="url(#dvGrad3)"/>
+          <path d="M12 9h11l6 6v16H12z" fill="#fff"/>
+          <path d="M16 21l3 3 6-6" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <strong>DOCUVISTA AI</strong>
+          <small>Intelligence Suite</small>
+        </div>
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="nav-group">
+          <span class="nav-label">Workspace</span>
+          <button class="nav-item active" data-nav="dashboard"><span class="ni-icon">📊</span> Dashboard</button>
+          <button class="nav-item" data-nav="library"><span class="ni-icon">🗂️</span> Document Library</button>
+          <button class="nav-item" data-nav="upload"><span class="ni-icon">⬆️</span> Upload Documents</button>
+        </div>
+
+        <div class="nav-group">
+          <span class="nav-label">AI Tools</span>
+          <button class="nav-item" data-nav="intelligence"><span class="ni-icon">🧠</span> Intelligence</button>
+          <button class="nav-item" data-nav="ruletrace"><span class="ni-icon">🔗</span> RuleTrace</button>
+          <button class="nav-item" data-nav="chat"><span class="ni-icon">💬</span> AI Document Chat</button>
+          <button class="nav-item" data-nav="risks"><span class="ni-icon">🛡️</span> Risk Inspector</button>
+          <button class="nav-item" data-nav="compare"><span class="ni-icon">⚖️</span> Compare Docs</button>
+          <button class="nav-item" data-nav="decision"><span class="ni-icon">🧭</span> Decision Assistant</button>
+        </div>
+
+        <div class="nav-group">
+          <span class="nav-label">Account</span>
+          <button class="nav-item" data-nav="activity"><span class="ni-icon">🕒</span> Activity Timeline</button>
+          <button class="nav-item" data-nav="profile"><span class="ni-icon">👤</span> My Profile</button>
+          <button class="nav-item" data-nav="settings"><span class="ni-icon">⚙️</span> Settings &amp; Privacy</button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-mini" id="sidebar-user-chip">
+          <div class="avatar" id="user-avatar">U</div>
+          <div class="user-mini-info">
+            <strong id="sidebar-user-name">User</strong>
+            <small id="sidebar-user-role">Member</small>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm btn-block" id="logout-btn">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="mobile-menu-btn" aria-label="Open menu">☰</button>
+          <div>
+            <h1 id="page-title">Dashboard</h1>
+            <p id="page-subtitle" class="topbar-sub">Your intelligent document workspace</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="engine-badge" class="badge badge-sky">Checking engine…</span>
+          <button class="btn btn-primary btn-sm" data-nav-trigger="upload">＋ Upload</button>
+        </div>
+      </header>
+
+      <main id="workspace-content" class="workspace-content" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>

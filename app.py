@@ -1,14 +1,77 @@
+"""DOCUVISTA AI — Upgraded Streamlit Companion App.
 
-import streamlit as st
+Preserves the original Streamlit workspace experience while wiring EVERY feature
+(auth, SQLite persistence, extraction, RuleTrace, grounded chat, Risk Inspector,
+Compare Documents, Decision Assistant, multilingual explanations, and exports)
+to the real shared backend modules.
+
+For the full SaaS landing page + responsive web app, run:
+    python web_server.py
+"""
+
+from __future__ import annotations
+
 import base64
 import html
-from datetime import datetime
+from pathlib import Path
+
+import streamlit as st
+
+from backend.auth_service import (
+    AuthError,
+    authenticate_user,
+    request_password_reset,
+    reset_password_with_token,
+    signup_user,
+    update_profile,
+)
+from backend.chat_service import answer_document_question
+from backend.comparator import compare_documents
+from backend.db import (
+    add_chat_message,
+    clear_chat_messages,
+    create_document_record,
+    delete_document_record,
+    find_duplicate_document,
+    get_analysis,
+    get_chat_messages,
+    get_checklists,
+    get_dashboard_stats,
+    get_document,
+    get_document_pages,
+    get_ruletrace,
+    init_db,
+    list_activity,
+    list_documents,
+    log_activity,
+    new_id,
+    replace_checklists,
+    replace_ruletrace,
+    save_analysis,
+    save_comparison,
+    toggle_checklist_item,
+)
+from backend.decision_engine import generate_decision_brief
+from backend.document_extractor import extract_document_bytes
+from backend.document_processor import analyze_document_pages
+from backend.local_analyzer import suggest_questions
+from backend.report_exporter import (
+    export_deadlines_ics,
+    export_report_html,
+    export_report_json,
+    export_report_txt,
+)
+from config.settings import BASE_DIR, settings
+from config.supabase_client import get_supabase_status
+
+SAMPLES_DIR = BASE_DIR / "sample_documents"
+init_db()
 
 st.set_page_config(
     page_title="DOCUVISTA AI",
     page_icon="🤖",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 # =====================================================
@@ -16,1198 +79,473 @@ st.set_page_config(
 # =====================================================
 
 defaults = {
-    "logged_in": False,
+    "user": None,
     "page": "Dashboard",
-    "documents": [],
-    "chat_messages": [],
-    "user_name": "Pranitha",
-    "user_email": "",
-    "language": "English"
+    "language": "English",
+    "selected_doc_id": None,
 }
-
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
-
-
-# =====================================================
-# LOGO
-# =====================================================
 
 LOGO_SVG = """
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
 <defs>
 <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0%" stop-color="#54CBE9"/>
-<stop offset="100%" stop-color="#9A80E8"/>
+<stop offset="0%" stop-color="#0ea5e9"/>
+<stop offset="100%" stop-color="#8b5cf6"/>
 </linearGradient>
 </defs>
-<rect x="17" y="17" width="126" height="126" rx="34"
-fill="url(#logoGrad)" opacity=".18"/>
-<path d="M48 29h45l22 23v79H48z" fill="white"
-stroke="#68BDE0" stroke-width="5" stroke-linejoin="round"/>
-<path d="M93 29v25h22" fill="none" stroke="#68BDE0"
-stroke-width="5"/>
-<rect x="39" y="67" width="82" height="62" rx="23"
-fill="url(#logoGrad)" stroke="white" stroke-width="4"/>
-<circle cx="64" cy="91" r="6" fill="white"/>
-<circle cx="96" cy="91" r="6" fill="white"/>
-<path d="M66 108q14 12 28 0" fill="none" stroke="white"
-stroke-width="4" stroke-linecap="round"/>
-<path d="M80 67V55" stroke="#8B7BDF" stroke-width="4"/>
-<circle cx="80" cy="50" r="6" fill="#9B80E9"/>
-<path d="M130 25l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"
-fill="#9B80E9"/>
+<rect x="14" y="14" width="132" height="132" rx="34" fill="url(#logoGrad)"/>
+<path d="M48 34h43l21 21v71H48z" fill="white"/>
+<path d="M91 34v21h21" fill="none" stroke="#bae6fd" stroke-width="5"/>
+<path d="M64 88l13 13 24-25" fill="none" stroke="#0284c7" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 """
-
-LOGO = "data:image/svg+xml;base64," + base64.b64encode(
-    LOGO_SVG.encode()
-).decode()
-
-
-# =====================================================
-# ANIMATED SVG ILLUSTRATIONS
-# =====================================================
-
-def svg_image(kind):
-    drawings = {
-        "robot": """
-        <rect x="55" y="35" width="110" height="100" rx="30"
-        fill="#8AD8EF"/>
-        <rect x="65" y="48" width="90" height="75" rx="25"
-        fill="#F9FDFF" stroke="#6CBFDF" stroke-width="4"/>
-        <circle cx="91" cy="81" r="7" fill="#7776C9"/>
-        <circle cx="129" cy="81" r="7" fill="#7776C9"/>
-        <path d="M94 103q16 14 32 0" fill="none"
-        stroke="#7776C9" stroke-width="4" stroke-linecap="round"/>
-        <path d="M110 48V30" stroke="#7776C9" stroke-width="4"/>
-        <circle cx="110" cy="25" r="7" fill="#A48BEA"/>
-        <rect x="85" y="135" width="50" height="15" rx="7"
-        fill="#A48BEA"/>
-        """,
-
-        "upload": """
-        <path d="M65 35h65l25 25v95H65z" fill="#FFFFFF"
-        stroke="#6BBFDF" stroke-width="4"/>
-        <path d="M130 35v27h25" fill="none"
-        stroke="#6BBFDF" stroke-width="4"/>
-        <path d="M108 125V82m-18 18 18-18 18 18"
-        fill="none" stroke="#8D80D9" stroke-width="8"
-        stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M80 139h56" stroke="#9BD8EA" stroke-width="6"
-        stroke-linecap="round"/>
-        """,
-
-        "brain": """
-        <path d="M108 35c-22-24-54 0-44 25-28 7-26 43-5 50
-        -8 27 20 43 41 27 22 17 49-1 42-25 28-13 18-48-4-53
-        7-24-12-39-30-24z"
-        fill="#C3B6F3" stroke="#8A7BD5" stroke-width="4"/>
-        <path d="M108 43v88M70 67q22 0 23 20M144 75q-23 0-23 20
-        M72 111q20-10 25 8M142 112q-18-11-22 7"
-        fill="none" stroke="#FFFFFF" stroke-width="5"
-        stroke-linecap="round"/>
-        """,
-
-        "rules": """
-        <rect x="87" y="25" width="45" height="35" rx="10"
-        fill="#B7A7EF"/>
-        <rect x="30" y="125" width="50" height="32" rx="9"
-        fill="#8AD8EF"/>
-        <rect x="135" y="125" width="50" height="32" rx="9"
-        fill="#9BDBCF"/>
-        <path d="M110 60v30H55v35M110 90h50v35"
-        stroke="#8D83D6" stroke-width="5" fill="none"
-        stroke-linecap="round"/>
-        <circle cx="110" cy="90" r="9" fill="#8D83D6"/>
-        """,
-
-        "chat": """
-        <rect x="35" y="40" width="145" height="90" rx="25"
-        fill="#FFFFFF" stroke="#7DC8E5" stroke-width="4"/>
-        <path d="M65 130l-15 22 42-22" fill="#FFFFFF"
-        stroke="#7DC8E5" stroke-width="4"/>
-        <circle cx="78" cy="82" r="7" fill="#8D80D9"/>
-        <circle cx="108" cy="82" r="7" fill="#8D80D9"/>
-        <circle cx="138" cy="82" r="7" fill="#8D80D9"/>
-        <path d="M73 104h70" stroke="#A9C9E5" stroke-width="5"
-        stroke-linecap="round"/>
-        """,
-
-        "shield": """
-        <path d="M110 25l65 25v48c0 40-28 65-65 82
-        -37-17-65-42-65-82V50z"
-        fill="#B5E8E8" stroke="#67BDBD" stroke-width="5"/>
-        <path d="M80 100l20 20 43-48"
-        fill="none" stroke="#FFFFFF" stroke-width="10"
-        stroke-linecap="round" stroke-linejoin="round"/>
-        """,
-
-        "compare": """
-        <rect x="35" y="40" width="72" height="105" rx="9"
-        fill="#FFFFFF" stroke="#70BEDD" stroke-width="4"/>
-        <rect x="123" y="40" width="72" height="105" rx="9"
-        fill="#F0ECFF" stroke="#9B89DE" stroke-width="4"/>
-        <path d="M52 70h38M52 87h38M52 104h30"
-        stroke="#9BCFE4" stroke-width="5" stroke-linecap="round"/>
-        <path d="M140 70h38M140 87h38M140 104h30"
-        stroke="#B1A2E9" stroke-width="5" stroke-linecap="round"/>
-        <path d="M108 90h15m-7-7 7 7-7 7"
-        stroke="#8A7BD5" stroke-width="5" fill="none"/>
-        """,
-
-        "decision": """
-        <path d="M110 27l16 43 45 16-45 16-16 44-16-44-45-16
-        45-16z" fill="#C3B6F3" stroke="#8D7AD5" stroke-width="4"/>
-        <circle cx="110" cy="86" r="17" fill="#FFFFFF"/>
-        <path d="M102 86l6 6 12-14" fill="none"
-        stroke="#6FBFCE" stroke-width="5" stroke-linecap="round"/>
-        """,
-
-        "profile": """
-        <circle cx="110" cy="62" r="34" fill="#B8DFF2"/>
-        <path d="M45 157q8-55 65-55t65 55"
-        fill="#B8A9EE" stroke="#8E80D7" stroke-width="4"/>
-        """,
-
-        "history": """
-        <rect x="45" y="35" width="130" height="125" rx="14"
-        fill="#FFFFFF" stroke="#79C3DF" stroke-width="4"/>
-        <path d="M70 65h80M70 91h80M70 117h58"
-        stroke="#9CB6DE" stroke-width="6" stroke-linecap="round"/>
-        <circle cx="145" cy="140" r="15" fill="#A99BEA"/>
-        """,
-
-        "settings": """
-        <circle cx="110" cy="90" r="50" fill="#C3B7F0"/>
-        <circle cx="110" cy="90" r="20" fill="#FFFFFF"/>
-        <g fill="#9A8BDE">
-        <rect x="101" y="20" width="18" height="30" rx="5"/>
-        <rect x="101" y="130" width="18" height="30" rx="5"/>
-        <rect x="40" y="81" width="30" height="18" rx="5"/>
-        <rect x="150" y="81" width="30" height="18" rx="5"/>
-        </g>
-        """
-    }
-
-    body = drawings.get(kind, drawings["robot"])
-
-    svg = f"""
-    <svg xmlns="http://www.w3.org/2000/svg"
-         viewBox="0 0 220 190">
-        <defs>
-            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#DDF7FF"/>
-                <stop offset="100%" stop-color="#EEE7FF"/>
-            </linearGradient>
-        </defs>
-        <ellipse cx="110" cy="168" rx="75" ry="10"
-                 fill="#9BBFE0" opacity=".20"/>
-        {body}
-        <circle cx="28" cy="42" r="5" fill="#9C8CE4">
-            <animate attributeName="opacity"
-                     values=".2;1;.2" dur="2.5s"
-                     repeatCount="indefinite"/>
-        </circle>
-        <circle cx="188" cy="35" r="6" fill="#72CDE2">
-            <animate attributeName="opacity"
-                     values="1;.25;1" dur="3s"
-                     repeatCount="indefinite"/>
-        </circle>
-        <circle cx="190" cy="150" r="4" fill="#B19CEB">
-            <animate attributeName="r"
-                     values="3;7;3" dur="2s"
-                     repeatCount="indefinite"/>
-        </circle>
-    </svg>
-    """
-
-    return "data:image/svg+xml;base64," + base64.b64encode(
-        svg.encode()
-    ).decode()
-
-
-# =====================================================
-# PAGE INFORMATION
-# =====================================================
-
-FEATURES = [
-    ("Upload Documents", "upload", "Add PDF files and images to your workspace.",
-     "Bring your documents into DOCUVISTA AI."),
-    ("Document Intelligence", "brain", "Summaries, facts and important information.",
-     "Understand your documents in simple language."),
-    ("RuleTrace", "rules", "Explore conditions and rule relationships.",
-     "See how requirements and conditions connect."),
-    ("AI Document Chat", "chat", "Ask questions about your documents.",
-     "Chat with your document assistant."),
-    ("Risk Inspector", "shield", "Identify unclear terms and possible risks.",
-     "Find details that deserve closer attention."),
-    ("Compare Documents", "compare", "Compare terms and important differences.",
-     "See what changed between documents."),
-    ("Decision Assistant", "decision", "Explore evidence-based choices.",
-     "Understand your options before deciding.")
-]
-
-SIDE_PAGES = [
-    ("My Profile", "profile"),
-    ("My History", "history"),
-    ("Settings & Privacy", "settings")
-]
-
-
-# =====================================================
-# CSS
-# =====================================================
+LOGO = "data:image/svg+xml;base64," + base64.b64encode(LOGO_SVG.encode()).decode()
 
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-html, body, [class*="css"] {
-    font-family: Inter, sans-serif;
-}
-
+html, body, [class*="css"] { font-family: Inter, sans-serif; }
 .stApp {
-    background:
-        radial-gradient(ellipse at 10% 10%,
-        rgba(95,205,232,.19), transparent 38%),
-        radial-gradient(ellipse at 90% 12%,
-        rgba(173,145,239,.19), transparent 40%),
-        linear-gradient(135deg,#F4FCFF,#F8F6FF 55%,#F2FAFF);
+  background:
+    radial-gradient(ellipse at 10% 10%, rgba(56,189,248,.16), transparent 38%),
+    radial-gradient(ellipse at 90% 10%, rgba(167,139,250,.16), transparent 40%),
+    linear-gradient(135deg,#f4fbff,#f8f6ff 55%,#f2f9ff);
+  color: #11244c;
 }
-
-header[data-testid="stHeader"] {
-    background: transparent;
-}
-
 section[data-testid="stSidebar"] {
-    background: linear-gradient(180deg,#EAF9FF,#F1ECFF);
-    border-right: 1px solid #DFE9F7;
+  background: linear-gradient(180deg,#eef8ff,#f4f0ff);
+  border-right: 1px solid #d9e5f6;
 }
-
-.brand-title {
-    color: #2D426C;
-    font-size: 29px;
-    font-weight: 800;
-    letter-spacing: -.8px;
+.dv-card {
+  background: rgba(255,255,255,.92); border: 1px solid #d9e5f6;
+  border-radius: 16px; padding: 16px 18px; margin-bottom: 12px;
+  box-shadow: 0 4px 16px rgba(17,36,76,.05);
 }
-
-.brand-subtitle {
-    color: #8190AD;
-    font-size: 12px;
+.dv-hero {
+  background: linear-gradient(115deg,#e7f6ff,#f3eeff,#ffffff);
+  border: 1px solid #d9e5f6; border-radius: 20px; padding: 22px 24px; margin-bottom: 18px;
 }
-
-.page-heading {
-    font-size: 29px;
-    font-weight: 800;
-    color: #30456F;
-    margin-bottom: 4px;
-}
-
-.page-description {
-    color: #7B8BA8;
-    font-size: 13px;
-    margin-bottom: 15px;
-}
-
-.hero {
-    background: linear-gradient(115deg,
-        rgba(255,255,255,.88),rgba(236,246,255,.85),
-        rgba(244,237,255,.88));
-    border: 1px solid rgba(150,180,220,.30);
-    border-radius: 22px;
-    padding: 20px 23px;
-    margin: 13px 0 18px;
-    box-shadow: 0 7px 23px rgba(92,125,170,.07);
-}
-
-.hero h2 {
-    color: #344B76;
-    font-size: 23px;
-    margin: 0 0 5px;
-}
-
-.hero p {
-    color: #7C8BA8;
-    font-size: 13px;
-    margin: 0;
-}
-
-.feature-card {
-    background: rgba(255,255,255,.88);
-    border: 1px solid rgba(140,180,220,.28);
-    border-radius: 18px;
-    padding: 15px 17px;
-    min-height: 145px;
-    box-shadow: 0 5px 17px rgba(81,119,166,.06);
-    transition: transform .25s ease, box-shadow .25s ease;
-    margin-bottom: 7px;
-}
-
-.feature-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 25px rgba(103,137,190,.13);
-}
-
-.feature-card h4 {
-    color: #344A73;
-    font-size: 15px;
-    margin: 0 0 6px;
-}
-
-.feature-card p {
-    color: #8492AA;
-    font-size: 11px;
-    line-height: 1.55;
-    margin: 0;
-}
-
-.card-image {
-    width: 74px;
-    height: 68px;
-    object-fit: contain;
-    margin-bottom: 5px;
-}
-
-.feature-visual {
-    background: linear-gradient(120deg,#E7F8FF,#F0EBFF);
-    border: 1px solid #E0E9F7;
-    border-radius: 19px;
-    padding: 12px;
-    text-align: center;
-    margin: 10px 0 17px;
-}
-
-.feature-visual img {
-    width: 185px;
-    max-width: 100%;
-    height: 145px;
-    object-fit: contain;
-    animation: float 4s ease-in-out infinite;
-}
-
-@keyframes float {
-    0%,100% { transform: translateY(0); }
-    50% { transform: translateY(-7px); }
-}
-
-.feature-visual p {
-    color: #7889A8;
-    font-size: 12px;
-    margin: 0;
-}
-
-.soft-panel {
-    background: rgba(255,255,255,.80);
-    border: 1px solid #E1EAF6;
-    border-radius: 16px;
-    padding: 16px;
-    margin: 8px 0;
-}
-
-.section-heading {
-    color: #41577F;
-    font-size: 17px;
-    font-weight: 700;
-    margin: 12px 0 9px;
-}
-
-.stButton > button {
-    border-radius: 11px;
-    border: 1px solid #C9D9EF;
-    background: linear-gradient(110deg,#EAF8FF,#F1EDFF);
-    color: #425A85;
-    font-weight: 600;
-    min-height: 38px;
-    transition: .2s;
-}
-
-.stButton > button:hover {
-    border-color: #9CBCE6;
-    color: #304B7C;
-    transform: translateY(-2px);
-}
-
-.stTextInput input, .stTextArea textarea {
-    border-radius: 11px;
-}
-
-.footer {
-    text-align: center;
-    color: #A0AEC2;
-    font-size: 10px;
-    padding: 25px 0 8px;
-}
-
-.login-box {
-    background: rgba(255,255,255,.88);
-    border: 1px solid #E1EAF6;
-    border-radius: 22px;
-    padding: 25px;
-    box-shadow: 0 10px 28px rgba(90,120,170,.09);
+.dv-quote {
+  background: #f4f8ff; border-left: 4px solid #8b5cf6; padding: 10px 13px;
+  border-radius: 0 10px 10px 0; font-size: 13px; margin: 8px 0;
 }
 </style>
 """, unsafe_allow_html=True)
 
+LANGUAGES = [l["name"] for l in settings.SUPPORTED_LANGUAGES]
+NAV_ITEMS = [
+    "Dashboard",
+    "Upload Documents",
+    "Document Intelligence",
+    "RuleTrace",
+    "AI Document Chat",
+    "Risk Inspector",
+    "Compare Documents",
+    "Decision Assistant",
+    "My History",
+    "My Profile",
+    "Settings & Privacy",
+]
 
-# =====================================================
-# HELPERS
-# =====================================================
 
-def go_to(page):
+def go_to(page: str) -> None:
     st.session_state.page = page
     st.rerun()
 
 
-def show_logo(width=55):
-    st.markdown(
-        f'<img src="{LOGO}" width="{width}">',
-        unsafe_allow_html=True
+def ingest_bytes(user: dict, data: bytes, file_name: str, target_language: str, allow_dup: bool = False) -> dict:
+    extracted = extract_document_bytes(data, file_name)
+    dup = find_duplicate_document(user["id"], extracted["sha256_hash"])
+    if dup and not allow_dup:
+        return {"status": "duplicate", "file_name": file_name, "duplicate_of": dup}
+
+    analysis = analyze_document_pages(extracted["pages"], target_language=target_language)
+    doc_id = new_id()
+    user_dir = settings.upload_dir / user["id"]
+    user_dir.mkdir(parents=True, exist_ok=True)
+    saved_path = user_dir / f"{doc_id}{extracted['file_ext']}"
+    saved_path.write_bytes(data)
+
+    doc = create_document_record(
+        user_id=user["id"],
+        doc_id=doc_id,
+        file_name=extracted["file_name"],
+        original_file_name=extracted["file_name"],
+        mime_type=extracted["mime_type"],
+        file_ext=extracted["file_ext"],
+        file_size=extracted["file_size"],
+        sha256_hash=extracted["sha256_hash"],
+        storage_path=str(saved_path),
+        category=analysis["category"],
+        status=analysis["status"],
+        pages=extracted["pages"],
+        full_text=extracted["full_text"],
+        word_count=extracted["word_count"],
+        char_count=extracted["char_count"],
+        processing_engine=analysis["engine_used"],
     )
+    save_analysis(user["id"], doc_id, analysis, target_language=target_language)
+    replace_ruletrace(user["id"], doc_id, analysis["ruletrace"])
+    replace_checklists(user["id"], doc_id, analysis["checklist"])
+    log_activity(user["id"], "Document Processed", f"Uploaded {doc['file_name']} ({doc['category']})", document_id=doc_id)
+    st.session_state.selected_doc_id = doc_id
+    return {"status": "processed", "document": doc, "warnings": extracted["warnings"]}
 
 
-def show_visual(kind, caption=""):
-    image = svg_image(kind)
-    st.markdown(
-        f"""
-        <div class="feature-visual">
-            <img src="{image}">
-            <p>{html.escape(caption)}</p>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+def pick_document(user: dict, key_prefix: str) -> dict | None:
+    docs = list_documents(user["id"])
+    if not docs:
+        st.warning("Upload a document or load sample documents first.")
+        if st.button("Go to Upload Documents", key=f"{key_prefix}_go_up"):
+            go_to("Upload Documents")
+        return None
+    id_list = [d["id"] for d in docs]
+    labels = {d["id"]: f"{d['file_name']} ({d['category']})" for d in docs}
+    default_idx = id_list.index(st.session_state.selected_doc_id) if st.session_state.selected_doc_id in id_list else 0
+    chosen = st.selectbox("Select document", id_list, index=default_idx, format_func=lambda i: labels[i], key=f"{key_prefix}_doc")
+    st.session_state.selected_doc_id = chosen
+    return get_document(user["id"], chosen, include_text=True)
 
 
-def page_header(title, description, kind):
-    st.markdown(
-        f"""
-        <div class="page-heading">{html.escape(title)}</div>
-        <div class="page-description">{html.escape(description)}</div>
-        """,
-        unsafe_allow_html=True
-    )
+def auth_view() -> None:
+    left, right = st.columns([1.08, 1])
+    with left:
+        st.markdown(f'<img src="{LOGO}" width="78">', unsafe_allow_html=True)
+        st.markdown("# DOCUVISTA AI")
+        st.markdown("### Understand Every Document. Make Better Decisions.")
+        st.write(
+            "AI-powered multilingual document intelligence with RuleTrace source citations, "
+            "Risk Inspector contradiction detection, side-by-side comparison, grounded AI chat, "
+            "and structured decision briefs."
+        )
+        caps = settings.public_capabilities()
+        st.info(f"Active Engine: {caps['ai_label']} · Persistence: {caps['db_mode']}")
+        st.caption("Tip: Run `python web_server.py` for the full SaaS landing page and responsive web interface.")
 
-    show_visual(kind, description)
+    with right:
+        t_in, t_up, t_reset = st.tabs(["Sign In", "Create Account", "Reset Password"])
+        with t_in:
+            email = st.text_input("Email address", key="li_email")
+            password = st.text_input("Password", type="password", key="li_pw")
+            if st.button("Sign In", use_container_width=True, type="primary"):
+                try:
+                    st.session_state.user = authenticate_user(email, password)
+                    st.session_state.language = st.session_state.user.get("preferred_language", "English")
+                    st.session_state.page = "Dashboard"
+                    st.rerun()
+                except AuthError as exc:
+                    st.error(str(exc))
+
+        with t_up:
+            su_name = st.text_input("Full name", key="su_name")
+            su_email = st.text_input("Email address", key="su_email")
+            su_role = st.selectbox("Role", ["Student", "College Administrator", "Government User", "Employee", "Small Business", "General Public"], key="su_role")
+            su_lang = st.selectbox("Preferred language", LANGUAGES, key="su_lang")
+            su_pw = st.text_input("Password (min 8 chars, letter + number)", type="password", key="su_pw")
+            seed = st.checkbox("Preload 3 sample documents", value=True)
+            if st.button("Create Account", use_container_width=True, type="primary"):
+                try:
+                    u = signup_user(email=su_email, password=su_pw, full_name=su_name, role_type=su_role, preferred_language=su_lang)
+                    if seed:
+                        for fname in ("rental_agreement.txt", "rental_agreement_v2.txt", "scholarship_notice.txt"):
+                            p = SAMPLES_DIR / fname
+                            if p.is_file():
+                                ingest_bytes(u, p.read_bytes(), fname, "English")
+                    st.session_state.user = u
+                    st.session_state.language = su_lang
+                    st.session_state.page = "Dashboard"
+                    st.rerun()
+                except AuthError as exc:
+                    st.error(str(exc))
+
+        with t_reset:
+            fp_email = st.text_input("Registered email", key="fp_email")
+            if st.button("Request Reset Token"):
+                try:
+                    res = request_password_reset(fp_email)
+                    st.info(res["message"])
+                    if res.get("dev_reset_token"):
+                        st.code(res["dev_reset_token"])
+                except AuthError as exc:
+                    st.error(str(exc))
+            rt_tok = st.text_input("Reset token", key="rt_tok")
+            rt_pw = st.text_input("New password", type="password", key="rt_pw")
+            if st.button("Reset Password"):
+                try:
+                    res = reset_password_with_token(rt_tok, rt_pw)
+                    st.success(res["message"])
+                except AuthError as exc:
+                    st.error(str(exc))
 
 
-def back_to_dashboard():
-    st.button(
-        "← Back to Dashboard",
-        key="back_" + st.session_state.page,
-        on_click=go_to,
-        args=("Dashboard",)
-    )
-
-
-# =====================================================
-# SIDEBAR
-# =====================================================
-
-def sidebar():
+def sidebar(user: dict) -> None:
     with st.sidebar:
-        show_logo(58)
-
-        st.markdown(
-            '<div class="brand-title" style="font-size:21px;">DOCUVISTA AI</div>'
-            '<div class="brand-subtitle">Understand. Verify. Compare. Decide.</div>',
-            unsafe_allow_html=True
-        )
-
+        st.markdown(f'<img src="{LOGO}" width="48">', unsafe_allow_html=True)
+        st.markdown("### DOCUVISTA AI")
+        st.caption(f"Signed in as **{user['full_name']}** ({user['role_type']})")
         st.divider()
-        st.markdown(
-            f"**Welcome, {html.escape(st.session_state.user_name)}!**"
-        )
-        st.caption("YOUR ACCOUNT")
-
-        for name, icon in SIDE_PAGES:
-            if st.button(
-                f"{'👤' if name == 'My Profile' else '🗂️' if name == 'My History' else '⚙️'}  {name}",
-                key="sidebar_" + name,
-                use_container_width=True
-            ):
+        for name in NAV_ITEMS:
+            if st.button(name, key=f"nav_{name}", use_container_width=True, type="primary" if st.session_state.page == name else "secondary"):
                 go_to(name)
-
         st.divider()
-
-        if st.button("🚪 Logout", use_container_width=True):
-            st.session_state.logged_in = False
+        if st.button("Sign Out", use_container_width=True):
+            st.session_state.user = None
+            st.session_state.selected_doc_id = None
             st.session_state.page = "Dashboard"
             st.rerun()
 
-        st.markdown(
-            '<div class="footer">DOCUVISTA AI · 2026</div>',
-            unsafe_allow_html=True
-        )
+
+def page_dashboard(user: dict) -> None:
+    stats = get_dashboard_stats(user["id"])
+    st.markdown(
+        f'<div class="dv-hero"><h2>Welcome back, {html.escape(user["full_name"])}! ✨</h2>'
+        f'<p>Your intelligent document workspace — powered by verified RuleTrace evidence.</p></div>',
+        unsafe_allow_html=True,
+    )
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Documents Processed", stats["total_documents"], f"{stats['total_pages']} pages")
+    c2.metric("RuleTrace Evidence", stats["evidence_count"])
+    c3.metric("High-Priority Flags", stats["risk_breakdown"]["high"])
+    c4.metric("Checklist Done", f"{stats['checklist_done']}/{stats['checklist_total']}")
+
+    if stats["total_documents"] == 0:
+        if st.button("Load 3 Sample Documents"):
+            for fname in ("rental_agreement.txt", "rental_agreement_v2.txt", "scholarship_notice.txt"):
+                p = SAMPLES_DIR / fname
+                if p.is_file():
+                    ingest_bytes(user, p.read_bytes(), fname, "English")
+            st.rerun()
+
+    col_l, col_r = st.columns(2)
+    with col_l:
+        st.markdown("#### Upcoming & Key Deadlines")
+        for d in stats["upcoming_deadlines"][:6]:
+            st.markdown(f'<div class="dv-card"><strong>{html.escape(d.get("date_text",""))}</strong> · {html.escape(d.get("label",""))}<br><small>{html.escape(d.get("file_name",""))} (Page {d.get("page_number",1)})</small></div>', unsafe_allow_html=True)
+    with col_r:
+        st.markdown("#### High-Priority Alerts")
+        for a in stats["high_alerts"][:5]:
+            st.markdown(f'<div class="dv-card" style="border-left:4px solid #e11d48;"><strong>{html.escape(a["title"])}</strong><br><small>{html.escape(a["file_name"])} · Page {a.get("page_number",1)}</small></div>', unsafe_allow_html=True)
 
 
-# =====================================================
-# LOGIN
-# =====================================================
+def page_upload(user: dict) -> None:
+    st.markdown("### Upload Documents")
+    lang = st.selectbox("Default explanation language", LANGUAGES, index=LANGUAGES.index(st.session_state.language) if st.session_state.language in LANGUAGES else 0)
+    allow_dup = st.checkbox("Allow duplicate uploads", value=False)
+    files = st.file_uploader("Upload PDF, DOCX, TXT, MD, CSV, or image files", type=["pdf", "docx", "txt", "md", "csv", "png", "jpg", "jpeg", "webp"], accept_multiple_files=True)
+    if files and st.button("Process & Analyze", type="primary"):
+        for f in files:
+            try:
+                res = ingest_bytes(user, f.getvalue(), f.name, lang, allow_dup=allow_dup)
+                if res["status"] == "duplicate":
+                    st.warning(f"Duplicate skipped: {f.name}")
+                else:
+                    st.success(f"Processed {res['document']['file_name']} ({res['document']['category']})")
+            except Exception as exc:
+                st.error(f"{f.name}: {exc}")
 
-def login_page():
-    st.markdown("<br><br>", unsafe_allow_html=True)
 
-    left, right = st.columns([1.1, 1])
+def page_intelligence(user: dict) -> None:
+    st.markdown("### Document Intelligence")
+    doc = pick_document(user, "intel")
+    if not doc:
+        return
+    lang = st.selectbox("Explanation language", LANGUAGES, index=LANGUAGES.index(st.session_state.language) if st.session_state.language in LANGUAGES else 0)
+    if st.button("Run / Switch Language"):
+        pages = get_document_pages(user["id"], doc["id"]) or [{"page_number": 1, "text": doc["full_text"]}]
+        analysis = analyze_document_pages(pages, target_language=lang)
+        save_analysis(user["id"], doc["id"], analysis, target_language=lang)
+        replace_ruletrace(user["id"], doc["id"], analysis["ruletrace"])
+        replace_checklists(user["id"], doc["id"], analysis["checklist"])
+        st.session_state.language = lang
+        st.success(f"Updated analysis in {lang}.")
 
-    with left:
-        show_logo(105)
-
-        st.markdown(
-            """
-            <div class="brand-title" style="font-size:35px;">
-                DOCUVISTA AI
-            </div>
-            <div class="brand-subtitle" style="font-size:14px;">
-                Understand. Verify. Compare. Decide.
-            </div>
-            <br>
-            <h3 style="color:#40577F;">
-                Documents made easier to understand.
-            </h3>
-            <p style="color:#7C8BA8;line-height:1.8;">
-                Explore documents, discover important information,
-                compare terms and make evidence-based decisions
-                with your intelligent document assistant.
-            </p>
-            """,
-            unsafe_allow_html=True
-        )
-
-        show_visual("robot", "Your AI document companion")
-
-    with right:
-        st.markdown('<div class="login-box">', unsafe_allow_html=True)
-        st.markdown("### Welcome back!")
-        st.caption("Sign in to your DOCUVISTA AI workspace.")
-
-        email = st.text_input("Email address", key="login_email")
-        password = st.text_input(
-            "Password",
-            type="password",
-            key="login_password"
-        )
-
-        if st.button("Sign In", use_container_width=True):
-            if email.strip() and password:
-                # Demo authentication only.
-                # Connect Supabase before real deployment.
-                st.session_state.logged_in = True
-                st.session_state.user_email = email
-                st.session_state.user_name = (
-                    email.split("@")[0].replace(".", " ").title()
-                )
-                st.session_state.page = "Dashboard"
+    analysis = get_analysis(user["id"], doc["id"], target_language=lang) or {}
+    ruletrace = get_ruletrace(user["id"], doc["id"])
+    checklists = get_checklists(user["id"], doc["id"])
+    t1, t2, t3, t4, t5 = st.tabs(["Summary", "Plain Explanations", "Multilingual", "Checklist", "Exports"])
+    with t1:
+        st.write(analysis.get("summary", {}).get("overview", ""))
+        for kp in analysis.get("summary", {}).get("key_points", []):
+            st.markdown(f"- {kp}")
+    with t2:
+        for e in analysis.get("simple_explanations", []):
+            st.markdown(f'<div class="dv-card"><strong>{html.escape(e["category"])}</strong> ({html.escape(e["source_reference"])})<div class="dv-quote">{html.escape(e["original_statement"])}</div><p><b>Plain:</b> {html.escape(e["simple_explanation"])}</p><p><b>Action:</b> {html.escape(e["required_action"])}</p></div>', unsafe_allow_html=True)
+    with t3:
+        st.caption(f"Mode: {analysis.get('translation_mode','original')}")
+        st.text_area("Localized output", value=analysis.get("translation", ""), height=260)
+    with t4:
+        for item in checklists:
+            checked = st.checkbox(item["title"], value=item["is_done"], key=f"cl_{item['id']}")
+            if checked != item["is_done"]:
+                toggle_checklist_item(user["id"], item["id"], checked)
                 st.rerun()
-            else:
-                st.warning("Enter your email and password.")
-
-        st.caption(
-            "Demo login only. Supabase authentication is not connected yet."
-        )
-        st.markdown('</div>', unsafe_allow_html=True)
+    with t5:
+        st.download_button("Download HTML Report", export_report_html(doc, analysis, ruletrace), file_name=f"{Path(doc['file_name']).stem}-report.html", mime="text/html")
+        st.download_button("Download TXT Report", export_report_txt(doc, analysis, ruletrace), file_name=f"{Path(doc['file_name']).stem}-report.txt", mime="text/plain")
+        st.download_button("Download JSON", export_report_json(doc, analysis, ruletrace), file_name=f"{Path(doc['file_name']).stem}-report.json", mime="application/json")
+        st.download_button("Download Deadlines (.ics)", export_deadlines_ics(doc["file_name"], analysis.get("deadlines", [])), file_name=f"{Path(doc['file_name']).stem}-deadlines.ics", mime="text/calendar")
 
 
-# =====================================================
-# DASHBOARD
-# =====================================================
-
-def dashboard():
-    c1, c2 = st.columns([1, 5])
-
-    with c1:
-        show_logo(70)
-
-    with c2:
+def page_ruletrace(user: dict) -> None:
+    st.markdown("### RuleTrace Evidence")
+    doc = pick_document(user, "rt")
+    if not doc:
+        return
+    for ev in get_ruletrace(user["id"], doc["id"]):
         st.markdown(
-            """
-            <div class="brand-title">DOCUVISTA AI</div>
-            <div class="brand-subtitle">
-                Your intelligent document workspace
-            </div>
-            """,
-            unsafe_allow_html=True
+            f'<div class="dv-card"><strong>[{html.escape(ev["category"])}] {html.escape(ev["label"])}</strong> · Page {ev["page_number"]} · Confidence {int(ev["confidence"]*100)}% ({html.escape(ev["confidence_label"])})'
+            f'<p>{html.escape(ev["extracted_value"])}</p><div class="dv-quote">{html.escape(ev["source_quote"])}</div><small>{html.escape(ev["explanation"])}</small></div>',
+            unsafe_allow_html=True,
         )
 
-    st.markdown(
-        f"""
-        <div class="hero">
-            <h2>Welcome, {html.escape(st.session_state.user_name)}! ✨</h2>
-            <p>Your documents are ready for a smarter experience.
-            Choose a feature to get started.</p>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
 
-    st.markdown("### Explore your workspace")
-
-    for start in range(0, len(FEATURES), 2):
-        columns = st.columns(2)
-
-        for offset, column in enumerate(columns):
-            index = start + offset
-            if index >= len(FEATURES):
-                continue
-
-            name, image_kind, description, _ = FEATURES[index]
-
-            with column:
-                image = svg_image(image_kind)
-
-                st.markdown(
-                    f"""
-                    <div class="feature-card">
-                        <img class="card-image" src="{image}">
-                        <h4>{html.escape(name)}</h4>
-                        <p>{html.escape(description)}</p>
-                    </div>
-                    """,
-                    unsafe_allow_html=True
-                )
-
-                if st.button(
-                    "Explore →",
-                    key="feature_" + name,
-                    use_container_width=True
-                ):
-                    go_to(name)
-
-    st.markdown(
-        '<div class="footer">DOCUVISTA AI · 2026</div>',
-        unsafe_allow_html=True
-    )
-
-
-# =====================================================
-# UPLOAD DOCUMENTS
-# =====================================================
-
-def upload_documents():
-    page_header(
-        "Upload Documents",
-        "Add PDF files and document images to your workspace.",
-        "upload"
-    )
-    back_to_dashboard()
-
-    st.markdown("### Select your documents")
-
-    uploaded = st.file_uploader(
-        "Choose PDF or image files",
-        type=["pdf", "png", "jpg", "jpeg"],
-        accept_multiple_files=True
-    )
-
-    if uploaded:
-        st.success(f"{len(uploaded)} file(s) selected.")
-
-        for file in uploaded:
-            st.markdown(
-                f"""
-                <div class="soft-panel">
-                    <b>📄 {html.escape(file.name)}</b><br>
-                    <small style="color:#8492AA;">
-                        {file.size / 1024:.2f} KB
-                    </small>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-            if file.type.startswith("image/"):
-                st.image(file, width=300)
-
-        if st.button("＋ Add to Workspace"):
-            existing = [
-                d["name"] for d in st.session_state.documents
-            ]
-            added = 0
-
-            for file in uploaded:
-                if file.name not in existing:
-                    st.session_state.documents.append({
-                        "name": file.name,
-                        "type": file.type,
-                        "size": file.size,
-                        "data": file.getvalue(),
-                        "uploaded_at": datetime.now().strftime(
-                            "%d %b %Y, %I:%M %p"
-                        )
-                    })
-                    added += 1
-
-            st.success(f"{added} document(s) added.")
-            st.rerun()
-
-    st.info(
-        "PDF extraction and AI processing will be connected "
-        "to the backend. Uploaded files currently remain in this session."
-    )
-
-
-# =====================================================
-# DOCUMENT INTELLIGENCE
-# =====================================================
-
-def document_intelligence():
-    page_header(
-        "Document Intelligence",
-        "Understand summaries, facts and important information.",
-        "brain"
-    )
-    back_to_dashboard()
-
-    if not st.session_state.documents:
-        st.warning("Upload a document to get started.")
-        if st.button("Go to Upload Documents"):
-            go_to("Upload Documents")
+def page_chat(user: dict) -> None:
+    st.markdown("### AI Document Chat")
+    doc = pick_document(user, "chat")
+    if not doc:
         return
-
-    selected = st.selectbox(
-        "Select a document",
-        [d["name"] for d in st.session_state.documents]
-    )
-
-    language = st.selectbox(
-        "Explanation language",
-        ["English", "Tamil", "Hindi"]
-    )
-    st.session_state.language = language
-
-    tabs = st.tabs([
-        "Summary", "Key Facts", "Next Steps", "Evidence"
-    ])
-
-    with tabs[0]:
-        show_visual("brain", "Your document summary will appear here.")
-        st.info("AI-generated summary will be connected to Gemini.")
-
-    with tabs[1]:
-        st.markdown("### Important facts")
-        st.markdown("- Dates and deadlines")
-        st.markdown("- Amounts and payments")
-        st.markdown("- Eligibility conditions")
-        st.markdown("- Obligations and consequences")
-
-    with tabs[2]:
-        st.markdown("### Action checklist")
-        st.checkbox("Review the document")
-        st.checkbox("Check important deadlines")
-        st.checkbox("Collect required documents")
-
-    with tabs[3]:
-        st.info("Verified quotations and page references will appear here.")
-
-
-# =====================================================
-# RULETRACE
-# =====================================================
-
-def ruletrace():
-    page_header(
-        "RuleTrace",
-        "Explore conditions, eligibility and rule relationships.",
-        "rules"
-    )
-    back_to_dashboard()
-
-    if not st.session_state.documents:
-        st.warning("Upload a document to explore its rules.")
-        if st.button("Upload a Document"):
-            go_to("Upload Documents")
-        return
-
-    st.selectbox(
-        "Select document",
-        [d["name"] for d in st.session_state.documents],
-        key="rule_document"
-    )
-
-    st.markdown("### Rule relationship preview")
-
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-        st.markdown(
-            '<div class="soft-panel" style="text-align:center;">'
-            '<h2>📄</h2><b>Document</b></div>',
-            unsafe_allow_html=True
-        )
-
-    with col2:
-        st.markdown(
-            '<div class="soft-panel" style="text-align:center;">'
-            '<h2>📋</h2><b>Conditions</b></div>',
-            unsafe_allow_html=True
-        )
-
-    with col3:
-        st.markdown(
-            '<div class="soft-panel" style="text-align:center;">'
-            '<h2>✅</h2><b>Outcomes</b></div>',
-            unsafe_allow_html=True
-        )
-
-    st.info("Actual rule extraction and relationship mapping will be connected.")
-
-
-# =====================================================
-# AI DOCUMENT CHAT
-# =====================================================
-
-def document_chat():
-    page_header(
-        "AI Document Chat",
-        "Ask questions about the information in your documents.",
-        "chat"
-    )
-    back_to_dashboard()
-
-    if not st.session_state.documents:
-        st.warning("Upload a document before starting a conversation.")
-        if st.button("Upload Documents"):
-            go_to("Upload Documents")
-        return
-
-    st.selectbox(
-        "Choose document",
-        [d["name"] for d in st.session_state.documents],
-        key="chat_document"
-    )
-
-    for message in st.session_state.chat_messages:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
-
-    question = st.chat_input("Ask about your document...")
-
-    if question:
-        st.session_state.chat_messages.append({
-            "role": "user",
-            "content": question
-        })
-
-        with st.chat_message("user"):
-            st.markdown(question)
-
-        answer = (
-            "The Gemini document question-answering engine "
-            "is not connected yet. Answers with source evidence "
-            "will appear here after backend integration."
-        )
-
-        with st.chat_message("assistant"):
-            st.info(answer)
-
-        st.session_state.chat_messages.append({
-            "role": "assistant",
-            "content": answer
-        })
-
-
-# =====================================================
-# RISK INSPECTOR
-# =====================================================
-
-def risk_inspector():
-    page_header(
-        "Risk Inspector",
-        "Find unclear clauses, unusual terms and missing details.",
-        "shield"
-    )
-    back_to_dashboard()
-
-    if not st.session_state.documents:
-        st.warning("Upload a document to inspect risks.")
-        if st.button("Upload Document"):
-            go_to("Upload Documents")
-        return
-
-    st.selectbox(
-        "Select document",
-        [d["name"] for d in st.session_state.documents],
-        key="risk_document"
-    )
-
-    risk_items = [
-        ("Unusual terms", "Identify terms that may need attention."),
-        ("Missing information", "Find details not clearly specified."),
-        ("Ambiguous clauses", "Highlight unclear wording."),
-        ("Contradictions", "Check for conflicting statements."),
-        ("Numerical checks", "Verify amounts and calculations.")
-    ]
-
-    for title, description in risk_items:
-        st.markdown(
-            f"""
-            <div class="soft-panel">
-                <b>🔍 {title}</b><br>
-                <small style="color:#8492AA;">{description}</small>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-    st.info("Backend risk detection will provide evidence and explanations.")
-
-
-# =====================================================
-# COMPARE DOCUMENTS
-# =====================================================
-
-def compare_documents():
-    page_header(
-        "Compare Documents",
-        "Compare terms and identify important differences.",
-        "compare"
-    )
-    back_to_dashboard()
-
-    if len(st.session_state.documents) < 2:
-        st.warning("Upload at least two documents to compare.")
-        if st.button("Upload Documents"):
-            go_to("Upload Documents")
-        return
-
-    names = [d["name"] for d in st.session_state.documents]
-
-    left, right = st.columns(2)
-
-    with left:
-        first = st.selectbox("First document", names, key="compare_one")
-
-    with right:
-        second = st.selectbox(
-            "Second document",
-            names,
-            index=1,
-            key="compare_two"
-        )
-
-    if first == second:
-        st.warning("Choose two different documents.")
-        return
-
-    if st.button("Compare Documents", use_container_width=True):
-        st.info("The comparison engine will be connected to the backend.")
-
-    st.markdown("### Comparison categories")
-    st.markdown("- Important dates and deadlines")
-    st.markdown("- Financial terms and amounts")
-    st.markdown("- Eligibility and conditions")
-    st.markdown("- Obligations and consequences")
-    st.markdown("- Changes between document versions")
-
-
-# =====================================================
-# DECISION ASSISTANT
-# =====================================================
-
-def decision_assistant():
-    page_header(
-        "Decision Assistant",
-        "Explore evidence-based choices and trade-offs.",
-        "decision"
-    )
-    back_to_dashboard()
-
-    if not st.session_state.documents:
-        st.warning("Upload documents to begin decision analysis.")
-        if st.button("Upload Documents"):
-            go_to("Upload Documents")
-        return
-
-    st.selectbox(
-        "Select document",
-        [d["name"] for d in st.session_state.documents],
-        key="decision_document"
-    )
-
-    preference = st.text_area(
-        "What matters most to you?",
-        placeholder="Example: deadline, payment, eligibility..."
-    )
-
-    if st.button("Analyse My Decision"):
-        if preference.strip():
-            st.info("Decision analysis will be connected to the backend.")
-        else:
-            st.warning("Enter your preferences first.")
-
-
-# =====================================================
-# PROFILE
-# =====================================================
-
-def my_profile():
-    page_header(
-        "My Profile",
-        "Manage your personal information.",
-        "profile"
-    )
-
-    name = st.text_input(
-        "Display Name",
-        value=st.session_state.user_name
-    )
-
-    email = st.text_input(
-        "Email Address",
-        value=st.session_state.user_email
-    )
-
-    if st.button("Save Profile"):
-        st.session_state.user_name = name
-        st.session_state.user_email = email
-        st.success("Profile updated for this session.")
-
-
-# =====================================================
-# HISTORY
-# =====================================================
-
-def my_history():
-    page_header(
-        "My History",
-        "View documents added to your workspace.",
-        "history"
-    )
-
-    if not st.session_state.documents:
-        st.info("No documents have been added yet.")
-        if st.button("Upload Your First Document"):
-            go_to("Upload Documents")
-        return
-
-    for index, document in enumerate(
-        reversed(st.session_state.documents)
-    ):
-        st.markdown(
-            f"""
-            <div class="soft-panel">
-                <b>📄 {html.escape(document["name"])}</b><br>
-                <small style="color:#8492AA;">
-                    {document["size"] / 1024:.2f} KB |
-                    {html.escape(document["uploaded_at"])}
-                </small>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-        if st.button(
-            "Remove from workspace",
-            key=f"remove_{index}"
-        ):
-            original = len(st.session_state.documents) - 1 - index
-            st.session_state.documents.pop(original)
-            st.rerun()
-
-
-# =====================================================
-# SETTINGS & PRIVACY
-# =====================================================
-
-def settings_privacy():
-    page_header(
-        "Settings & Privacy",
-        "Manage your preferences and document privacy.",
-        "settings"
-    )
-
-    language = st.selectbox(
-        "Preferred language",
-        ["English", "Tamil", "Hindi"],
-        index=["English", "Tamil", "Hindi"].index(
-            st.session_state.language
-        )
-    )
-
-    if st.button("Save Preferences"):
-        st.session_state.language = language
-        st.success("Preferences saved for this session.")
-
-    st.markdown("### Document privacy")
-
-    st.info(
-        "This prototype stores files in the active Streamlit session. "
-        "Secure cloud storage and account-based privacy controls "
-        "are not connected yet."
-    )
-
-    confirm = st.checkbox(
-        "I understand that clearing the workspace removes its current documents."
-    )
-
-    if st.button("Clear Current Workspace"):
-        if confirm:
-            st.session_state.documents = []
-            st.session_state.chat_messages = []
-            st.success("Current workspace cleared.")
-            st.rerun()
-        else:
-            st.warning("Please confirm before clearing the workspace.")
-
-    st.markdown("### About DOCUVISTA AI")
-    st.markdown(
-        """
-        **DOCUVISTA AI**
-
-        Understand. Verify. Compare. Decide.
-
-        AI-powered multilingual document intelligence
-        and decision support.
-        """
-    )
-
-
-# =====================================================
-# APPLICATION ROUTER
-# =====================================================
-
-if not st.session_state.logged_in:
-    login_page()
-
-else:
-    sidebar()
-
-    page = st.session_state.page
-
-    if page == "Dashboard":
-        dashboard()
-
-    elif page == "Upload Documents":
-        upload_documents()
-
-    elif page == "Document Intelligence":
-        document_intelligence()
-
-    elif page == "RuleTrace":
-        ruletrace()
-
-    elif page == "AI Document Chat":
-        document_chat()
-
-    elif page == "Risk Inspector":
-        risk_inspector()
-
-    elif page == "Compare Documents":
-        compare_documents()
-
-    elif page == "Decision Assistant":
-        decision_assistant()
-
-    elif page == "My Profile":
-        my_profile()
-
-    elif page == "My History":
-        my_history()
-
-    elif page == "Settings & Privacy":
-        settings_privacy()
-
-    else:
-        st.session_state.page = "Dashboard"
+    if st.button("Clear Chat"):
+        clear_chat_messages(user["id"], doc["id"])
         st.rerun()
+    history = get_chat_messages(user["id"], doc["id"])
+    for m in history:
+        with st.chat_message(m["role"]):
+            st.markdown(m["content"])
+            for c in m.get("citations", []):
+                st.caption(f"Page {c['page_number']}: {c['quote']}")
+    q = st.chat_input("Ask a question grounded in your document…")
+    if q:
+        pages = get_document_pages(user["id"], doc["id"]) or [{"page_number": 1, "text": doc["full_text"]}]
+        add_chat_message(user["id"], doc["id"], "user", q)
+        res = answer_document_question(pages, q, doc_name=doc["file_name"], history=history, language=user.get("preferred_language", "English"))
+        add_chat_message(user["id"], doc["id"], "assistant", res["answer"], citations=res["citations"], follow_ups=res["follow_ups"], grounded=res["grounded"])
+        st.rerun()
+
+
+def page_risks(user: dict) -> None:
+    st.markdown("### Risk Inspector")
+    st.info("Automated informational flags — not legal advice or definitive legal conclusions.")
+    doc = pick_document(user, "rk")
+    if not doc:
+        return
+    analysis = get_analysis(user["id"], doc["id"]) or {}
+    for r in analysis.get("risks", []):
+        color = "#e11d48" if r["severity"] == "HIGH" else "#f59e0b" if r["severity"] == "MEDIUM" else "#0ea5e9"
+        st.markdown(
+            f'<div class="dv-card" style="border-left:4px solid {color};"><strong>[{html.escape(r["severity"])}] {html.escape(r["category"])}</strong> · Page {r["page_number"]}'
+            f'<div class="dv-quote">{html.escape(r["source_quote"])}</div>'
+            f'<p><b>Why flagged:</b> {html.escape(r["why_flagged"])}</p>'
+            f'<p><b>Missing info:</b> {html.escape(r["missing_info"])}</p>'
+            f'<p><b>Question to ask:</b> {html.escape(r["suggested_question"])}</p></div>',
+            unsafe_allow_html=True,
+        )
+
+
+def page_compare(user: dict) -> None:
+    st.markdown("### Compare Documents")
+    docs = list_documents(user["id"])
+    if len(docs) < 2:
+        st.warning("Upload at least 2 documents to compare.")
+        return
+    labels = {d["id"]: d["file_name"] for d in docs}
+    c1, c2 = st.columns(2)
+    a_id = c1.selectbox("Document A", [d["id"] for d in docs], format_func=lambda i: labels[i])
+    b_id = c2.selectbox("Document B", [d["id"] for d in docs], index=1, format_func=lambda i: labels[i])
+    if st.button("Compare Side-by-Side", type="primary"):
+        if a_id == b_id:
+            st.warning("Choose two different documents.")
+            return
+        da = get_document(user["id"], a_id, include_text=True)
+        db = get_document(user["id"], b_id, include_text=True)
+        pa = get_document_pages(user["id"], a_id) or [{"page_number": 1, "text": da["full_text"]}]
+        pb = get_document_pages(user["id"], b_id) or [{"page_number": 1, "text": db["full_text"]}]
+        res = compare_documents(pa, da["file_name"], pb, db["file_name"])
+        save_comparison(user["id"], a_id, b_id, res)
+        st.metric("Similarity", f"{res['summary']['similarity_percent']}%")
+        for m in res["modified"]:
+            st.markdown(f"**{m['heading']}** ({m['change_type']})")
+            lc, rc = st.columns(2)
+            lc.error(m["before"])
+            rc.success(m["after"])
+
+
+def page_decision(user: dict) -> None:
+    st.markdown("### Decision Assistant")
+    doc = pick_document(user, "dec")
+    if not doc:
+        return
+    priority = st.text_input("What matters most to you?", placeholder="e.g. deposit refund, penalty, deadline…")
+    pages = get_document_pages(user["id"], doc["id"]) or [{"page_number": 1, "text": doc["full_text"]}]
+    analysis = get_analysis(user["id"], doc["id"]) or {}
+    brief = generate_decision_brief(pages, summary=analysis.get("summary"), entities=analysis.get("entities"), clauses=analysis.get("clauses"), risks=analysis.get("risks"), user_priority=priority)
+    st.info(brief["guidance_note"])
+    st.markdown("#### 1. What Is This Document?")
+    st.write(brief["what_is_it"])
+    st.markdown("#### 2. Missing Information")
+    for m in brief["missing_information"]:
+        st.markdown(f"- {m}")
+    st.markdown("#### 3. What to Verify")
+    for q in brief["what_to_verify"]:
+        st.markdown(f"- {q}")
+
+
+def page_history(user: dict) -> None:
+    st.markdown("### My Document History")
+    for d in list_documents(user["id"]):
+        c1, c2 = st.columns([4, 1])
+        c1.markdown(f"**{d['file_name']}** · {d['category']} · {d['page_count']}p · {d['status']}")
+        if c2.button("Delete", key=f"del_{d['id']}"):
+            delete_document_record(user["id"], d["id"])
+            st.rerun()
+    st.divider()
+    st.markdown("#### Activity Log")
+    for a in list_activity(user["id"], limit=30):
+        st.caption(f"{a['created_at']} — **{a['action']}**: {a['detail']}")
+
+
+def page_profile(user: dict) -> None:
+    st.markdown("### My Profile")
+    name = st.text_input("Display name", value=user["full_name"])
+    lang = st.selectbox("Preferred language", LANGUAGES, index=LANGUAGES.index(user["preferred_language"]) if user["preferred_language"] in LANGUAGES else 0)
+    if st.button("Save Profile"):
+        st.session_state.user = update_profile(user["id"], full_name=name, preferred_language=lang)
+        st.session_state.language = lang
+        st.success("Profile updated.")
+
+
+def page_settings(user: dict) -> None:
+    st.markdown("### Settings & Privacy")
+    st.json({"capabilities": settings.public_capabilities(), "supabase": get_supabase_status()})
+
+
+if not st.session_state.user:
+    auth_view()
+else:
+    user = st.session_state.user
+    sidebar(user)
+    pg = st.session_state.page
+    if pg == "Dashboard":
+        page_dashboard(user)
+    elif pg == "Upload Documents":
+        page_upload(user)
+    elif pg == "Document Intelligence":
+        page_intelligence(user)
+    elif pg == "RuleTrace":
+        page_ruletrace(user)
+    elif pg == "AI Document Chat":
+        page_chat(user)
+    elif pg == "Risk Inspector":
+        page_risks(user)
+    elif pg == "Compare Documents":
+        page_compare(user)
+    elif pg == "Decision Assistant":
+        page_decision(user)
+    elif pg == "My History":
+        page_history(user)
+    elif pg == "My Profile":
+        page_profile(user)
+    elif pg == "Settings & Privacy":
+        page_settings(user)

@@ -1,0 +1,36 @@
+# RESIDENTIAL RENTAL AGREEMENT (REVISED DRAFT)
+
+**Agreement Date:** 1 January 2027
+
+**Landlord:** Example Landlord  
+**Tenant:** Example Tenant
+
+### 1. Agreement Period
+The rental agreement begins on 1 January 2027 and expires on 31 December 2028.
+
+### 2. Monthly Rent
+The tenant must pay ₹13,500 as monthly rent on or before the 5th day of every month.
+
+### 3. Late Payment Penalty
+If the tenant fails to pay rent by the due date, a penalty of ₹1,500 will be charged for each delayed month.
+
+### 4. Security Deposit
+The tenant must pay a security deposit of ₹40,000 before occupying the property. The deposit is refundable subject to documented property damage beyond normal wear and tear.
+
+### 5. Maintenance Responsibilities
+The tenant is responsible for electricity, water, and internet bills. The landlord is responsible for major structural repairs and plumbing.
+
+### 6. Cancellation Policy
+The tenant must provide 30 days' written notice before leaving the property. Failure to provide notice will result in a charge equal to one month's rent.
+
+### 7. Renewal
+The agreement may be renewed for another 12 months by mutual written consent at least 30 days before expiry.
+
+### 8. Termination
+Either party may terminate the agreement with 30 days' written notice if a material condition is violated and remains unresolved for 10 days.
+
+### 9. Restrictions
+The tenant must not sublet the property without written permission from the landlord.
+
+### 10. Deposit Return
+The landlord must return the security deposit within 15 days after the tenant vacates the property, along with an itemized deduction statement.
